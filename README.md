@@ -1,0 +1,84 @@
+# Game Advisor
+
+Your whole PC game library in one place, with stats and an easy way to ask Claude what to play next.
+
+It reads the library from **GOG Galaxy 2.0**, which already merges GOG, Steam, Epic, Ubisoft, Xbox, EA and
+Battle.net, so a game you own on three stores shows up once, with its playtime added up.
+
+- **Library:** search and filter by platform, genre, critics score, played or untouched, and your own status.
+- **Stats:** where your hours go by genre, theme and platform, your most played games, what you played recently,
+  and the highly rated games you have never started.
+- **Notes:** record what you thought of a game ("loved the crafting, hated the combat"). Claude uses these
+  in every recommendation, so suggestions get better over time.
+- **Ask Claude:** builds a prompt with your library, taste profile and notes. Copy it into claude.ai with one
+  click, or chat with Claude Code in this folder (see below). No API key needed.
+
+## Requirements
+
+- Windows with **GOG Galaxy 2.0**, your platforms connected, and one completed sync
+- Python 3.10 or newer. Nothing else to install: only the standard library is used.
+
+## Run it
+
+Double-click **`run.bat`**, or:
+
+```
+python -m advisor
+```
+
+This opens `http://127.0.0.1:4871`. Press **Sync from Galaxy** to read your library (a few seconds). Sync again
+whenever you've played or bought something; Galaxy itself must have synced first.
+
+## Chat about your library
+
+**On claude.ai:** open **Ask Claude**, pick a preset or type a question, and press **Copy prompt & open claude.ai**.
+Paste into the new chat. The prompt holds your whole library (around 25,000 tokens for 1,500 games, or half that
+with the smaller option), so you can keep asking follow-up questions in the same conversation.
+
+**With Claude Code:** open a terminal in this folder and run `claude`. [`CLAUDE.md`](CLAUDE.md) tells it how to
+search your library, and to save your verdicts and new preferences as you talk, so it remembers next time.
+
+## Your taste profile
+
+Open **Profile** and describe, in your own words and any language, what you enjoy and what puts you off.
+[`profile.example.md`](profile.example.md) is the starting template. Describe *why* you like things; which games you
+played and for how long comes from the library automatically.
+
+## Command line
+
+```
+python -m advisor sync                                   read the library from GOG Galaxy
+python -m advisor stats                                  short summary
+python -m advisor find "witcher"                         search titles
+python -m advisor find --untouched --genre puzzle --min-score 80
+python -m advisor show "Hades"                           everything about one game
+python -m advisor note "Hades" --status done --verdict "Great runs, too much grinding later"
+python -m advisor context "What should I play tonight?" --out prompt.md
+python -m advisor export                                 data/library.csv
+```
+
+Statuses: `playing`, `done`, `dropped`, `queued`, `suggested`, `nope`. Use `--hours` when Galaxy's playtime is wrong.
+
+## Privacy
+
+Everything stays on your PC, in `data/` (gitignored):
+
+| File | What it holds |
+|---|---|
+| `library.json` | Your games, as read from Galaxy |
+| `notes.json` | Your statuses and verdicts |
+| `profile.md` | Your taste profile |
+
+- GOG Galaxy's database is opened **read-only** and copied into memory; it is never changed.
+- The web server only listens on `127.0.0.1` and refuses requests from other websites.
+- Cover images load from GOG's image server (`images.gog.com`), the same images Galaxy shows.
+- Nothing is sent to Claude unless you paste the prompt yourself or use Claude Code.
+
+## Good to know
+
+- **0 hours doesn't mean unplayed.** Galaxy can't see time played on consoles, other PCs or in some launchers.
+  Add a note with `--hours` or a status, and recommendations will respect it.
+- Critics scores, genres and themes come from GOG's game database, and some games have none.
+- "In library since" is when Galaxy first saw the game, which for many games is when you connected the platform.
+
+Not affiliated with GOG, Valve, Epic or Anthropic.

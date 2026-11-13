@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Advisor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232a78d6'/%3E%3Cpath d='M9 13h4v-2h2v2h4' stroke='white' stroke-width='2' fill='none'/%3E%3Ccircle cx='21' cy='18' r='1.6' fill='white'/%3E%3Ccircle cx='24' cy='15' r='1.6' fill='white'/%3E%3Crect x='6' y='9' width='20' height='14' rx='6' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Game Advisor</div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="library" aria-selected="true">Library</button>
+    <button role="tab" data-tab="stats">Stats</button>
+    <button role="tab" data-tab="ask">Ask Claude</button>
+    <button role="tab" data-tab="profile">Profile</button>
+  </nav>
+  <div class="sync">
+    <span id="synced" class="muted"></span>
+    <button id="syncBtn" class="btn">Sync from Galaxy</button>
+  </div>
+</header>
+
+<main>
+  <div id="banner" class="banner" hidden></div>
+
+  <!-- Library -->
+  <section id="tab-library" class="tab">
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search titles…" aria-label="Search titles">
+      <select id="fPlatform" aria-label="Platform"><option value="">All platforms</option></select>
+      <select id="fState" aria-label="Played state">
+        <option value="">Everything</option>
+        <option value="played">Played</option>
+        <option value="untouched">Untouched</option>
+        <option value="noted">With a note</option>
+      </select>
+      <select id="fGenre" aria-label="Genre or theme"><option value="">All genres &amp; themes</option></select>
+      <select id="fScore" aria-label="Critics score">
+        <option value="0">Any score</option><option value="70">70+</option><option value="80">80+</option><option value="85">85+</option><option value="90">90+</option>
+      </select>
+      <select id="fSort" aria-label="Sort">
+        <option value="hours">Most played</option>
+        <option value="recent">Recently played</option>
+        <option value="score">Critics score</option>
+        <option value="added">Recently added</option>
+        <option value="year">Release year</option>
+        <option value="title">Title</option>
+      </select>
+      <label class="check"><input id="fHidden" type="checkbox"> Hidden</label>
+    </div>
+    <p id="count" class="muted"></p>
+    <div id="grid" class="grid"></div>
+    <div class="more"><button id="moreBtn" class="btn" hidden>Show more</button></div>
+  </section>
+
+  <!-- Stats -->
+  <section id="tab-stats" class="tab" hidden>
+    <div id="kpis" class="kpis"></div>
+    <div class="charts">
+      <figure class="card"><figcaption>Hours by genre</figcaption><div id="cGenre" class="bars"></div></figure>
+      <figure class="card"><figcaption>Hours by theme</figcaption><div id="cTheme" class="bars"></div></figure>
+      <figure class="card"><figcaption>Hours by platform</figcaption><div id="cPlatHours" class="bars"></div></figure>
+      <figure class="card"><figcaption>Games by platform</figcaption><div id="cPlatGames" class="bars"></div></figure>
+      <figure class="card"><figcaption>Untouched games by genre</figcaption><div id="cBacklog" class="bars"></div></figure>
+      <figure class="card"><figcaption>Most played</figcaption><ol id="lTop" class="rank"></ol></figure>
+      <figure class="card"><figcaption>Played in the last 6 months</figcaption><ol id="lRecent" class="rank"></ol></figure>
+      <figure class="card"><figcaption>Untouched, critics score 85+</figcaption><ol id="lGems" class="rank"></ol></figure>
+    </div>
+  </section>
+
+  <!-- Ask Claude -->
+  <section id="tab-ask" class="tab narrow" hidden>
+    <h1>Ask Claude</h1>
+    <p class="muted">Builds a prompt with your library, profile and notes. Copy it into a new chat on claude.ai, or use Claude Code in this folder (see below).</p>
+    <div class="presets" id="presets"></div>
+    <label class="field">Your question
+      <textarea id="question" rows="4" placeholder="What should I play tonight? Solo, about three hours, something a bit different from what I usually play."></textarea>
+    </label>
+    <fieldset class="scope">
+      <legend>Games to include</legend>
+      <label><input type="radio" name="scope" value="all" checked> Whole library</label>
+      <label><input type="radio" name="scope" value="focused"> Played games + untouched ones scored 75+ (about half the size)</label>
+    </fieldset>
+    <div class="actions">
+      <button id="copyOpen" class="btn primary">Copy prompt &amp; open claude.ai</button>
+      <button id="download" class="btn">Download as .md</button>
+      <button id="preview" class="btn ghost">Preview</button>
+      <span id="askStatus" class="muted" role="status"></span>
+    </div>
+    <p class="hint">On claude.ai, paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>: the long prompt becomes an attachment, and you can keep chatting about your library in that conversation.</p>
+    <pre id="promptPreview" class="preview" hidden></pre>
+
+    <h2>With Claude Code</h2>
+    <p>Open a terminal in the <code>game-advisor</code> folder and run <code>claude</code>. Its <code>CLAUDE.md</code> tells it how to search your library, read your profile and save your verdicts as you talk, so it remembers next time.</p>
+  </section>
+
+  <!-- Profile -->
+  <section id="tab-profile" class="tab narrow" hidden>
+    <h1>Taste profile</h1>
+    <p class="muted">Your own words about what you like and don't. Claude reads it before every recommendation. Stored only in <code>data/profile.md</code> on this PC.</p>
+    <p id="profileTemplate" class="banner" hidden>This is the template. Replace the examples with your own and save.</p>
+    <textarea id="profile" rows="22" spellcheck="false"></textarea>
+    <div class="actions"><button id="saveProfile" class="btn primary">Save profile</button><span id="profileStatus" class="muted" role="status"></span></div>
+  </section>
+</main>
+
+<dialog id="detail">
+  <form method="dialog" class="close"><button class="btn ghost" aria-label="Close">✕</button></form>
+  <div id="detailBody"></div>
+</dialog>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
