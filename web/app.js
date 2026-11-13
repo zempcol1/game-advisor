@@ -45,8 +45,6 @@ async function load() {
   renderStats();
 }
 
-const AUTO_SYNC_MS = 60 * 60 * 1000; // sync on open when the data is older than an hour
-
 $("#syncBtn").addEventListener("click", () => runSync());
 
 async function runSync() {
@@ -311,9 +309,4 @@ const TABS = ["library", "stats", "ask", "profile"];
 let start = location.hash.slice(1);
 if (!TABS.includes(start)) { try { start = localStorage.getItem("tab"); } catch {} }
 showTab(TABS.includes(start) ? start : "library");
-load()
-  .then(() => {
-    const age = DATA.synced_at ? Date.now() - new Date(DATA.synced_at).getTime() : Infinity;
-    if (age > AUTO_SYNC_MS) runSync();
-  })
-  .catch(e => banner(`Could not load: ${esc(e.message)}`));
+load().catch(e => banner(`Could not load: ${esc(e.message)}`));
