@@ -38,8 +38,9 @@ anything from `data/`, and never paste its contents into issues, commits or othe
 ## 2. Changing the code
 
 - Python 3.10+ standard library only; no dependencies, no build step. The UI is plain HTML/CSS/JS in `web/`.
-- `advisor/galaxy.py` reads GOG Galaxy (read-only, via an in-memory copy). `store.py` owns everything
-  in `data/`. `stats.py` and `context.py` are shared by the web UI and the CLI. `server.py` serves the UI
+- `advisor/sync.py` runs one sync: `galaxy.py` reads GOG Galaxy (read-only, via an in-memory copy) and
+  `steam.py` overlays the Steam client's live playtime, adding Steam games Galaxy lacks. `store.py` owns
+  everything in `data/`. `stats.py` and `context.py` are shared by the web UI and the CLI. `server.py` serves the UI
   on 127.0.0.1 only and rejects requests from other origins; keep it that way.
 - The repo is public-safe: no personal data, library contents, real profiles or screenshots of a real
   library in commits. Use `profile.example.md` for examples.

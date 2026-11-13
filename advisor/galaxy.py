@@ -21,6 +21,12 @@ PLATFORMS = {
 }
 
 PIECES = ("title", "originalTitle", "meta", "originalMeta", "originalImages", "summary", "myAchievementsCount")
+_unresolved: set[str] = set()
+
+
+def unresolved_keys() -> set[str]:
+    """Override keys from the last read_library() that Galaxy has no title for."""
+    return set(_unresolved)
 
 
 class GalaxyError(Exception):
@@ -59,6 +65,17 @@ def _date(value: str | None) -> str | None:
     return value[:10] if value else None
 
 
+def _local(utc: str | None) -> str | None:
+    """Galaxy stores UTC ('YYYY-MM-DD HH:MM:SS'); return local time as 'YYYY-MM-DD HH:MM'."""
+    if not utc:
+        return None
+    try:
+        dt = datetime.strptime(utc[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return utc[:16]
+    return dt.astimezone().strftime("%Y-%m-%d %H:%M")
+
+
 def _cover(images: dict) -> str | None:
     url = images.get("verticalCover") or images.get("squareIcon")
     if not url:
@@ -66,8 +83,14 @@ def _cover(images: dict) -> str | None:
     return url.replace("{formatter}", "").replace("{ext}", "webp")
 
 
-def read_library(path: str | None = None) -> list[dict]:
-    """Return one record per game, with releases on several platforms merged."""
+def read_library(path: str | None = None, overrides: dict | None = None) -> list[dict]:
+    """Return one record per game, with releases on several platforms merged.
+
+    overrides: {release_key: (minutes, 'YYYY-MM-DD HH:MM' local)} from a fresher source (Steam).
+    The higher playtime and the later date win. Keys Galaxy's library lacks are added when
+    Galaxy has metadata for them; `unresolved_keys()` lists the rest.
+    """
+    overrides = overrides or {}
     con = _snapshot(find_db(path))
     q = lambda sql, *a: con.execute(sql, a).fetchall()
     try:
@@ -79,22 +102,33 @@ def read_library(path: str | None = None) -> list[dict]:
                  q("SELECT releaseKey, isDlc, isVisibleInLibrary, gameId FROM ReleaseProperties")}
         hidden = {k for (k,) in q("SELECT releaseKey FROM UserReleaseProperties WHERE isHidden = 1")}
         minutes = {k: m or 0 for k, m in q("SELECT releaseKey, minutesInGame FROM GameTimes")}
-        played = {k: d for k, d in q("SELECT gameReleaseKey, lastPlayedDate FROM LastPlayedDates")}
+        played = {k: _local(d) for k, d in q("SELECT gameReleaseKey, lastPlayedDate FROM LastPlayedDates")}
         bought = {k: p or a for k, p, a in q("SELECT gameReleaseKey, purchaseDate, addedDate FROM ProductPurchaseDates")}
 
+        known = set(keys)
+        keys += [k for k in overrides if k not in known]
+        wanted = set(keys)
         pieces: dict[str, dict] = {}
         marks = ",".join("?" * len(PIECES))
         for key, kind, value in q(
             f"SELECT gp.releaseKey, t.type, gp.value FROM GamePieces gp "
-            f"JOIN GamePieceTypes t ON t.id = gp.gamePieceTypeId "
-            f"JOIN LibraryReleases lr ON lr.releaseKey = gp.releaseKey "
-            f"WHERE t.type IN ({marks})", *PIECES):
+            f"JOIN GamePieceTypes t ON t.id = gp.gamePieceTypeId WHERE t.type IN ({marks})", *PIECES):
+            if key not in wanted:
+                continue
             try:
                 pieces.setdefault(key, {})[kind] = json.loads(value) if value else {}
             except json.JSONDecodeError:
                 continue
     finally:
         con.close()
+
+    for k, (mins, when) in overrides.items():
+        minutes[k] = max(minutes.get(k, 0), mins)
+        if when and when > (played.get(k) or ""):
+            played[k] = when
+    _unresolved.clear()
+    _unresolved.update(k for k in overrides if k not in known and not (
+        (pieces.get(k, {}).get("title") or {}).get("title") or (pieces.get(k, {}).get("originalTitle") or {}).get("title")))
 
     groups: dict[str, list[str]] = {}
     for key in keys:
@@ -126,6 +160,7 @@ def read_library(path: str | None = None) -> list[dict]:
         summary = ((p.get("summary") or {}).get("summary") or "").strip()
         games.append({
             "id": gid,
+            "keys": rels,
             "title": title.strip(),
             "platforms": sorted(per_platform, key=lambda x: -per_platform[x]),
             "minutes": sum(per_platform.values()),
@@ -173,6 +208,7 @@ def _merge_same_titles(games: list[dict]) -> list[dict]:
             for k in ("genres", "themes", "developers"):
                 base[k] = base[k] or g[k]
         plats = {p for g in group for p in g["platforms"]}
+        base["keys"] = [k for g in group for k in g["keys"]]
         base["minutes_by_platform"] = mins
         base["minutes"] = sum(mins.values())
         base["platforms"] = sorted(plats, key=lambda p: -mins.get(p, 0))

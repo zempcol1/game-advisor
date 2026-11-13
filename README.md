@@ -3,7 +3,9 @@
 Your whole PC game library in one place, with stats and an easy way to ask Claude what to play next.
 
 It reads the library from **GOG Galaxy 2.0**, which already merges GOG, Steam, Epic, Ubisoft, Xbox, EA and
-Battle.net, so a game you own on three stores shows up once, with its playtime added up.
+Battle.net, so a game you own on three stores shows up once, with its playtime added up. Galaxy's Steam data
+often lags months behind, so playtime and last-played times for Steam games come straight from the Steam
+client's files on your PC instead, and Steam games Galaxy doesn't list are added.
 
 - **Library:** search and filter by platform, genre, critics score, played or untouched, and your own status.
 - **Stats:** where your hours go by genre, theme and platform, your most played games, what you played recently,
@@ -26,8 +28,9 @@ Double-click **`run.bat`**, or:
 python -m advisor
 ```
 
-This opens `http://127.0.0.1:4871`. Press **Sync from Galaxy** to read your library (a few seconds). Sync again
-whenever you've played or bought something; Galaxy itself must have synced first.
+This opens `http://127.0.0.1:4871`. Press **Sync** to read your library. Sync again whenever you've
+played or bought something. Steam playtime is always current; for other platforms, open GOG Galaxy first so it
+can catch up.
 
 ## Chat about your library
 
@@ -68,8 +71,13 @@ Everything stays on your PC, in `data/` (gitignored):
 | `library.json` | Your games, as read from Galaxy |
 | `notes.json` | Your statuses and verdicts |
 | `profile.md` | Your taste profile |
+| `steam_apps.json` | Cached names and genres of Steam games that Galaxy doesn't know |
 
 - GOG Galaxy's database is opened **read-only** and copied into memory; it is never changed.
+- From Steam, only `userdata/<account>/config/localconfig.vdf` and the installed games' manifests are read.
+  Steam is never logged into, automated or changed.
+- For Steam games Galaxy doesn't know, the name and genres come from Steam's public store API. Only the game's
+  app id is sent, at most 60 lookups per sync, and the answers are cached.
 - The web server only listens on `127.0.0.1` and refuses requests from other websites.
 - Cover images load from GOG's image server (`images.gog.com`), the same images Galaxy shows.
 - Nothing is sent to Claude unless you paste the prompt yourself or use Claude Code.

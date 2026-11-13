@@ -36,7 +36,7 @@ async function load() {
   DATA = await api("/api/library");
   $("#synced").textContent = DATA.synced_at ? `Synced ${new Date(DATA.synced_at).toLocaleString()}` : "Not synced yet";
   if (!DATA.games.length) {
-    banner("No library yet. Press <b>Sync from Galaxy</b> to read your games from GOG Galaxy 2.0.");
+    banner("No library yet. Press <b>Sync</b> to read your games from GOG Galaxy 2.0.");
   } else if (!DATA.has_profile) {
     banner('Tip: write a short <a href="#" data-go="profile">taste profile</a> so Claude knows why you like what you play.');
   } else banner("");
@@ -45,13 +45,22 @@ async function load() {
   renderStats();
 }
 
-$("#syncBtn").addEventListener("click", async () => {
+const AUTO_SYNC_MS = 60 * 60 * 1000; // sync on open when the data is older than an hour
+
+$("#syncBtn").addEventListener("click", () => runSync());
+
+async function runSync() {
   const b = $("#syncBtn");
+  if (b.disabled) return;
   b.disabled = true; b.textContent = "Syncing…";
-  try { await api("/api/sync", {}); await load(); }
+  try {
+    const { report } = await api("/api/sync", {});
+    await load();
+    if (report?.length) banner(`Synced. ${report.map(esc).join(" · ")}`);
+  }
   catch (e) { banner(esc(e.message)); }
-  finally { b.disabled = false; b.textContent = "Sync from Galaxy"; }
-});
+  finally { b.disabled = false; b.textContent = "Sync"; }
+}
 
 document.addEventListener("click", e => {
   const go = e.target.closest("[data-go]");
@@ -302,4 +311,9 @@ const TABS = ["library", "stats", "ask", "profile"];
 let start = location.hash.slice(1);
 if (!TABS.includes(start)) { try { start = localStorage.getItem("tab"); } catch {} }
 showTab(TABS.includes(start) ? start : "library");
-load().catch(e => banner(`Could not load: ${esc(e.message)}`));
+load()
+  .then(() => {
+    const age = DATA.synced_at ? Date.now() - new Date(DATA.synced_at).getTime() : Infinity;
+    if (age > AUTO_SYNC_MS) runSync();
+  })
+  .catch(e => banner(`Could not load: ${esc(e.message)}`));

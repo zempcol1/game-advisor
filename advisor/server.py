@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 from . import context, galaxy, stats, store
+from . import sync as syncer
 
 WEB_DIR = store.ROOT / "web"
 MAX_BODY = 1_000_000
@@ -17,8 +18,7 @@ _sync_lock = threading.Lock()
 
 def sync(db: str | None = None) -> dict:
     with _sync_lock:
-        games = galaxy.read_library(db)
-        return store.save_library(games)
+        return syncer.run(db, log=lambda m: print(m, flush=True))
 
 
 def _payload() -> dict:
@@ -97,8 +97,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = self._body()
             if path == "/api/sync":
-                sync()
-                return self._json(_payload())
+                report = sync().get("report", [])
+                return self._json({**_payload(), "report": report})
             if path == "/api/note":
                 games = store.load_library()["games"]
                 g = next((x for x in games if x["id"] == body.get("id")), None)

@@ -82,6 +82,12 @@ def build(games: list[dict], notes: dict, profile: str, question: str = "", scop
         f"Hours by theme: " + ", ".join(f"{r['label']} {r['value']:.0f}" for r in s["theme_hours"][:8]) + ".\n"
     )
 
+    recent = sorted((g for g in games if g["last_played"]), key=lambda g: g["last_played"], reverse=True)[:12]
+    if recent:
+        out.append("## Played recently (newest first)\n")
+        out += [f"- {g['last_played']}: {g['title']} ({_h(g['minutes'])} in total)" for g in recent]
+        out.append("")
+
     played = sorted((g for g in games if g["minutes"] or g["last_played"]), key=lambda g: -g["minutes"])
     out.append("## Games I have played (title | genres/themes | critics score | year | platforms | hours, last played)\n")
     out += [_line(g, f"{_h(g['minutes'])}, {g['last_played'] or 'never launched'}") for g in played]

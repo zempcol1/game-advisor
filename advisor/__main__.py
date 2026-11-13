@@ -94,11 +94,13 @@ def main() -> None:
         return
 
     if cmd == "sync":
+        from .sync import run
         try:
-            data = store.save_library(galaxy.read_library(args.db))
+            data = run(args.db)
         except galaxy.GalaxyError as e:
             sys.exit(str(e))
         g = data["games"]
+        print("\n".join(data["report"]))
         print(f"Synced {len(g)} games ({sum(1 for x in g if x['minutes'])} with playtime) into {store.LIBRARY}")
         return
 
