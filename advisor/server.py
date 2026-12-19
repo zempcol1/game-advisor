@@ -38,7 +38,7 @@ def _settings() -> dict:
     """The saved settings plus what each source looks like right now."""
     from . import steam
     cfg = store.load_settings()
-    return {"settings": cfg, "default_db": str(galaxy.DEFAULT_DB),
+    return {"settings": cfg, "default_db": str(galaxy.DEFAULT_DB), "data_dir": str(store.DATA_DIR),
             "galaxy": galaxy.status(cfg["galaxy_db"] or None), "steam": steam.status(cfg["steam_dir"] or None)}
 
 

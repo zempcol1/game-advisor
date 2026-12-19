@@ -84,13 +84,18 @@ python -m advisor tag "Hades" solo endless roguelike     add tags (--remove, --c
 python -m advisor tags                                   your tags with counts (--untagged, --apply FILE)
 python -m advisor context "What should I play tonight?" --out prompt.md
 python -m advisor export                                 data/library.csv
+python -m advisor profile                                print your taste profile
+python -m advisor notes                                  print all your statuses and verdicts
+python -m advisor where                                  where your data is stored
 ```
 
 Statuses: `playing`, `done`, `dropped`, `queued`, `suggested`, `nope`. Use `--hours` when Galaxy's playtime is wrong.
 
 ## Privacy
 
-Everything stays on your PC, in `data/` (gitignored):
+Everything stays on your PC, in `data/` inside the app's folder. Git ignores that folder, so it is never
+committed or pushed, even if you fork or publish the app. `python -m advisor where` and the Settings tab show
+it; set the `ADVISOR_DATA` environment variable to keep it somewhere else.
 
 | File | What it holds |
 |---|---|

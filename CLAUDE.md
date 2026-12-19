@@ -4,17 +4,20 @@ Two kinds of work happen in this folder. Most sessions are the first kind.
 
 ## 1. Advising the person on what to play
 
-The person's library, notes and taste profile live in `data/` (private, gitignored). Never commit
-anything from `data/`, and never paste its contents into issues, commits or other files.
+The person's library, notes, tags and taste profile live in `data/` (private, gitignored). This repo is the
+general, public app; `data/` is theirs and stays on this PC. Never commit or push anything from `data/`, never
+`git add -f` it, and never put its contents, or facts derived from them (game titles, library size, hours,
+tastes), into commits, pull requests, issues, the README or code comments. Drafts and scratch files with
+their data go into `data/` or outside the repo, never into a tracked folder.
 
 If `python` is not found on Windows, use `py -3 -m advisor ...` instead.
 
 **Start of a session**
-1. `python -m advisor stats` for an overview. If the "Synced" date in `data/library.json` is older than a
-   few days, run `python -m advisor sync` first (it reads GOG Galaxy's local database; read-only).
-2. Read `data/profile.md`: the taste profile, in the person's own words. It may be in any language;
+1. `python -m advisor stats` for an overview. If the "Synced" date it prints is older than a few days, run
+   `python -m advisor sync` first (it reads GOG Galaxy's local database; read-only).
+2. `python -m advisor profile`: the taste profile, in the person's own words. It may be in any language;
    answer in the language the person writes to you in.
-3. Read `data/notes.json`: their verdicts and statuses per game. These override playtime.
+3. `python -m advisor notes`: their verdicts and statuses per game. These override playtime.
 
 **Finding games.** Don't read `data/library.json` whole (it is large). Query it:
 - `python -m advisor find "text"`: search titles
@@ -59,10 +62,12 @@ If `python` is not found on Windows, use `py -3 -m advisor ...` instead.
 - `advisor/sync.py` runs one sync: `galaxy.py` reads GOG Galaxy (read-only, via an in-memory copy) and
   `steam.py` overlays the Steam client's live playtime, adding Steam games Galaxy lacks. Sync then joins
   records with the same title and hides demos, trials and test builds. `data/settings.json` (the Settings tab)
-  decides which platforms and sources a sync reads. `store.py` owns everything in `data/`;
+  decides which platforms and sources a sync reads. `store.py` owns everything in `data/` (or wherever
+  `ADVISOR_DATA` points);
   `load_library()` attaches the tags from `tags.json` to each game as `g["tags"]`. `stats.py` and `context.py`
   are shared by the web UI and the CLI. `server.py` serves the UI on 127.0.0.1 only and rejects requests from
   other origins; keep it that way.
-- The repo is public-safe: no personal data, library contents, real profiles or screenshots of a real
-  library in commits. Use `profile.example.md` for examples.
+- The repo is public: no personal data, library contents, real profiles or screenshots of a real library in
+  commits, pull request texts or docs. Examples use made-up titles and round numbers; `profile.example.md` is
+  the example profile. To test, point `ADVISOR_DATA` at a throwaway folder outside the repo.
 - Run `python -m advisor serve` and check the change in the browser before calling it done.

@@ -11,6 +11,9 @@
   python -m advisor tags               your tags with counts (--untagged lists games to tag, --apply file)
   python -m advisor context [question] build the Claude prompt (--out file, --focused)
   python -m advisor export             write data/library.csv
+  python -m advisor profile            print your taste profile
+  python -m advisor notes              print all your statuses and verdicts
+  python -m advisor where              where your data is stored
 """
 from __future__ import annotations
 
@@ -134,8 +137,33 @@ def main() -> None:
     p = sub.add_parser("export", help="write the library as CSV")
     p.add_argument("--out", default=str(store.DATA_DIR / "library.csv"))
 
+    sub.add_parser("profile", help="print your taste profile")
+    sub.add_parser("notes", help="print all your statuses and verdicts")
+    sub.add_parser("where", help="show where your data is stored")
+
     args = ap.parse_args()
     cmd = args.cmd or "serve"
+
+    if cmd == "where":
+        print(store.DATA_DIR)
+        if store.DATA_DIR.is_dir():
+            print("\n".join(f"  {p.name}" for p in sorted(store.DATA_DIR.iterdir()) if p.is_file()))
+        return
+
+    if cmd == "profile":
+        print(store.load_profile() if store.profile_exists() else
+              f"(no profile yet; write one in {store.PROFILE} or in the app's Profile tab)")
+        return
+
+    if cmd == "notes":
+        notes = store.load_notes()
+        order = list(store.STATUSES)
+        for n in sorted(notes.values(), key=lambda n: (order.index(n["status"]) if n.get("status") in order else 99, n["title"].lower())):
+            bits = [store.STATUSES.get(n.get("status"), "Note"), n["title"],
+                    f"really {n['hours']:g} h" if n.get("hours") is not None else "", n.get("verdict") or ""]
+            print(" | ".join(b for b in bits if b))
+        print(f"({len(notes)} notes)")
+        return
 
     if cmd == "serve":
         from .server import serve
@@ -159,7 +187,8 @@ def main() -> None:
     if cmd == "stats":
         s = stats.compute(games, notes)
         print(f"{s['games']} games, {s['played']} played, {s['hours']:.0f} h, {s['untouched']} untouched "
-              f"({s['gems']} of them scored 85+). Last played {s['last_played']}.")
+              f"({s['gems']} of them scored 85+). Last played {s['last_played']}. "
+              f"Synced {(store.load_library()['synced_at'] or 'never')[:10]}.")
         print("Platforms:", ", ".join(f"{r['label']} {r['value']}" for r in s["platform_games"]))
         print("Most played:", "; ".join(f"{r['title']} {r['hours']:.0f} h" for r in s["top"][:8]))
         print("Recently played:", "; ".join(f"{r['title']} ({r['last_played']})" for r in s["recent"][:8]))
