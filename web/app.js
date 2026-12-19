@@ -352,7 +352,8 @@ $("#saveProfile").addEventListener("click", async () => {
 });
 
 // ---------------------------------------------------------------- settings
-function renderSettings({ settings, default_db, galaxy, steam }) {
+function renderSettings({ settings, default_db, data_dir, galaxy, steam }) {
+  $("#dataDir").textContent = data_dir;
   const f = $("#settingsForm").elements;
   f.galaxy_db.value = settings.galaxy_db;
   f.galaxy_db.placeholder = default_db;

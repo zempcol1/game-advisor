@@ -1,4 +1,4 @@
-"""Local storage. Everything personal lives in data/, which is never committed."""
+"""Local storage. Everything personal lives in data/, which git ignores and is never committed."""
 from __future__ import annotations
 
 import json
