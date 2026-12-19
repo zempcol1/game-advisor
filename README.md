@@ -38,8 +38,9 @@ can catch up.
 ## Chat about your library
 
 **On claude.ai:** open **Ask Claude**, pick a preset or type a question, and press **Copy prompt & open claude.ai**.
-Paste into the new chat. The prompt holds your whole library (around 40,000 tokens for 1,500 tagged games, or half that
-with the smaller option), so you can keep asking follow-up questions in the same conversation.
+Paste into the new chat. The prompt holds your whole library (around 8,000 tokens for 500 games, about 13,000 once
+they are tagged, or half that with the smaller option), so you can keep asking follow-up questions in the same
+conversation.
 
 **With Claude Code:** open a terminal in this folder and run `claude`. [`CLAUDE.md`](CLAUDE.md) tells it how to
 search your library, and to save your verdicts and new preferences as you talk, so it remembers next time.
