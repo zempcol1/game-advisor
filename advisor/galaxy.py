@@ -83,12 +83,42 @@ def _cover(images: dict) -> str | None:
     return url.replace("{formatter}", "").replace("{ext}", "webp")
 
 
-def read_library(path: str | None = None, overrides: dict | None = None) -> list[dict]:
+def status(path: str | None = None) -> dict:
+    """What Galaxy's database holds per platform and how fresh it is, for the settings page."""
+    try:
+        db = find_db(path)
+        con = _snapshot(db)
+    except GalaxyError as e:
+        return {"path": str(path or os.environ.get("GALAXY_DB") or DEFAULT_DB), "found": False, "error": str(e), "platforms": []}
+    try:
+        q = lambda sql: con.execute(sql).fetchall()
+        connected = dict(q("SELECT platform, connectionState FROM PlatformConnections"))
+        newest = dict(q("SELECT gameReleaseKey, COALESCE(addedDate, purchaseDate) FROM ProductPurchaseDates"))
+        rows: dict[str, dict] = {}
+        for (key,) in q("SELECT DISTINCT releaseKey FROM LibraryReleases"):
+            prefix = key.split("_", 1)[0]
+            row = rows.setdefault(_platform(key), {"name": _platform(key), "releases": 0, "newest": None,
+                                                   "connection": "built in" if prefix == "gog" else connected.get(prefix)})
+            row["releases"] += 1
+            if newest.get(key) and newest[key] > (row["newest"] or ""):
+                row["newest"] = newest[key]
+        for row in rows.values():
+            row["newest"] = _date(row["newest"])
+        return {"path": str(db), "found": True, "error": None,
+                "platforms": sorted(rows.values(), key=lambda r: -r["releases"])}
+    except sqlite3.Error as e:
+        return {"path": str(db), "found": False, "error": f"Could not read the Galaxy database ({e}).", "platforms": []}
+    finally:
+        con.close()
+
+
+def read_library(path: str | None = None, overrides: dict | None = None, skip=(), add_unknown: bool = True) -> list[dict]:
     """Return one record per game, with releases on several platforms merged.
 
     overrides: {release_key: (minutes, 'YYYY-MM-DD HH:MM' local)} from a fresher source (Steam).
     The higher playtime and the later date win. Keys Galaxy's library lacks are added when
-    Galaxy has metadata for them; `unresolved_keys()` lists the rest.
+    Galaxy has metadata for them (unless add_unknown is off); `unresolved_keys()` lists the rest.
+    skip: platform names ("Epic", "Xbox") whose releases are left out.
     """
     overrides = overrides or {}
     con = _snapshot(find_db(path))
@@ -97,6 +127,9 @@ def read_library(path: str | None = None, overrides: dict | None = None) -> list
         keys = [r[0] for r in q("SELECT DISTINCT releaseKey FROM LibraryReleases")]
         if not keys:
             raise GalaxyError("The Galaxy library is empty. Open GOG Galaxy and let it sync first.")
+        keys = [k for k in keys if _platform(k) not in skip]
+        if not add_unknown:
+            overrides = {k: v for k, v in overrides.items() if k in set(keys)}
 
         props = {k: (dlc, vis, gid) for k, dlc, vis, gid in
                  q("SELECT releaseKey, isDlc, isVisibleInLibrary, gameId FROM ReleaseProperties")}
@@ -177,7 +210,7 @@ def read_library(path: str | None = None, overrides: dict | None = None) -> list
             "achievements": [ach.get("unlocked", 0), ach.get("all", 0)] if ach.get("all") else None,
             "hidden": all(k in hidden for k in rels),
         })
-    games = _merge_same_titles(games)
+    games = merge_same_titles(games)
     games.sort(key=lambda g: g["title"].lower())
     return games
 
@@ -186,8 +219,9 @@ def title_key(title: str) -> str:
     return "".join(ch for ch in title.lower() if ch.isalnum())
 
 
-def _merge_same_titles(games: list[dict]) -> list[dict]:
-    """Galaxy sometimes keeps one game under two ids (e.g. a colon in one store's title)."""
+def merge_same_titles(games: list[dict]) -> list[dict]:
+    """One record per title. Galaxy sometimes keeps one game under two ids (e.g. a colon in one
+    store's title), and a game owned on Epic can have its playtime under a Steam id Galaxy lacks."""
     by_key: dict[str, list[dict]] = {}
     for g in games:
         by_key.setdefault(title_key(g["title"]), []).append(g)
@@ -196,7 +230,8 @@ def _merge_same_titles(games: list[dict]) -> list[dict]:
         if len(group) == 1:
             out.append(group[0])
             continue
-        group.sort(key=lambda g: -g["minutes"])
+        # Galaxy's record leads (richer genres, themes and summary), then the most played one
+        group.sort(key=lambda g: (g["id"].startswith("steam_"), -g["minutes"]))
         base = dict(group[0])
         base["id"] = min(g["id"] for g in group)  # stable, so notes keep pointing at it
         mins: dict[str, int] = {}

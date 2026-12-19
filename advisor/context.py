@@ -35,8 +35,16 @@ def _tags(g: dict, n: int = 3) -> str:
     return "/".join((g["genres"] + g["themes"])[:n])
 
 
+MY_TAGS = """\
+- Words in [brackets] are my own tags and say more than the store genres: who it is for (solo, coop,
+  pvp), how big it is (short = under 10 h, medium = 10 to 30 h, long = 30 h and more, endless = no
+  end) and what you actually do in it. Trust them over genres when picking candidates.
+"""
+
+
 def _line(g: dict, extra: str = "") -> str:
-    bits = [g["title"], _tags(g)]
+    own = g.get("tags") or []
+    bits = [g["title"], _tags(g, 2) + f" [{', '.join(own)}]" if own else _tags(g)]
     if g["score"]:
         bits.append(str(g["score"]))
     if g["year"]:
@@ -53,7 +61,7 @@ def build(games: list[dict], notes: dict, profile: str, question: str = "", scop
     games = [g for g in games if not g["hidden"]]
     s = st.compute(games, notes)
     by_id = {g["id"]: g for g in games}
-    out = [INSTRUCTIONS]
+    out = [INSTRUCTIONS + (MY_TAGS if s["tagged"] else "")]
 
     out.append(f"## My taste profile\n\n{profile.strip() or '(no profile yet)'}\n")
 

@@ -54,9 +54,11 @@ def _ci(d: dict, *path: str) -> dict:
     return d
 
 
-def steam_dir() -> Path | None:
+def steam_dir(path: str | None = None) -> Path | None:
     candidates = []
-    if os.environ.get("STEAM_DIR"):
+    if path:
+        candidates.append(path)
+    elif os.environ.get("STEAM_DIR"):
         candidates.append(os.environ["STEAM_DIR"])
     try:
         import winreg
@@ -100,9 +102,17 @@ def _installed_names(root: Path) -> dict[str, str]:
     return names
 
 
-def read_playtime() -> dict | None:
+def status(path: str | None = None) -> dict:
+    """Where Steam is and how fresh its playtime file is, for the settings page."""
+    root = steam_dir(path)
+    cfg = _localconfig(root) if root else None
+    return {"dir": str(root) if root else None, "found": bool(cfg),
+            "updated": datetime.fromtimestamp(cfg.stat().st_mtime).strftime("%Y-%m-%d %H:%M") if cfg else None}
+
+
+def read_playtime(path: str | None = None) -> dict | None:
     """{'steam_<appid>': (minutes, 'YYYY-MM-DD HH:MM' local time or None)} for every app with activity."""
-    root = steam_dir()
+    root = steam_dir(path)
     cfg = _localconfig(root) if root else None
     if not cfg:
         return None

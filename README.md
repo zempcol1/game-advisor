@@ -8,6 +8,9 @@ often lags months behind, so playtime and last-played times for Steam games come
 client's files on your PC instead, and Steam games Galaxy doesn't list are added.
 
 - **Library:** search and filter by platform, genre, critics score, played or untouched, and your own status.
+- **Tags:** your own labels per game, such as `solo`, `short`, `automation` or `job-sim`. Store genres are too coarse
+  to find "a solo game for one evening where I build a machine"; tags are not. Click several to combine them.
+  Claude Code can tag the whole library for you (see below).
 - **Stats:** where your hours go by genre, theme and platform, your most played games, what you played recently,
   and the highly rated games you have never started.
 - **Notes:** record what you thought of a game ("loved the crafting, hated the combat"). Claude uses these
@@ -35,17 +38,35 @@ can catch up.
 ## Chat about your library
 
 **On claude.ai:** open **Ask Claude**, pick a preset or type a question, and press **Copy prompt & open claude.ai**.
-Paste into the new chat. The prompt holds your whole library (around 25,000 tokens for 1,500 games, or half that
+Paste into the new chat. The prompt holds your whole library (around 40,000 tokens for 1,500 tagged games, or half that
 with the smaller option), so you can keep asking follow-up questions in the same conversation.
 
 **With Claude Code:** open a terminal in this folder and run `claude`. [`CLAUDE.md`](CLAUDE.md) tells it how to
 search your library, and to save your verdicts and new preferences as you talk, so it remembers next time.
+
+## Tags
+
+Open a game and type tags separated by commas, or let Claude Code do it: ask it to "tag my library" and it works
+through `python -m advisor tags --untagged`, tagging each game by who it is for (`solo`, `coop`, `pvp`), how big it
+is (`short`, `medium`, `long`, `endless`) and what you do in it. After that the tag bar in the Library tab, the
+`find --tag` command and the Claude prompt all use them. Tags never mark a game as played.
 
 ## Your taste profile
 
 Open **Profile** and describe, in your own words and any language, what you enjoy and what puts you off.
 [`profile.example.md`](profile.example.md) is the starting template. Describe *why* you like things; which games you
 played and for how long comes from the library automatically.
+
+## Settings
+
+Open **Settings** to decide what a sync reads:
+
+- **GOG Galaxy:** tick the platforms to take from Galaxy. The table shows how many games Galaxy holds per platform
+  and the date of its newest entry, so you can see which integration has gone stale. A platform you untick
+  disappears from the library at the next sync. The database file can be set if Galaxy lives elsewhere.
+- **Steam client:** whether to read live playtime from Steam's own files, whether to add played Steam games that
+  Galaxy doesn't list, and the Steam folder if it isn't found automatically.
+- **Clean-up:** whether demos, trials, playtests and test servers are hidden.
 
 ## Command line
 
@@ -54,8 +75,12 @@ python -m advisor sync                                   read the library from G
 python -m advisor stats                                  short summary
 python -m advisor find "witcher"                         search titles
 python -m advisor find --untouched --genre puzzle --min-score 80
+python -m advisor find --untouched --tag solo --tag short    by your own tags (all must match)
+python -m advisor find --about "conveyor"                text in title, summary, genres, tags, developer
 python -m advisor show "Hades"                           everything about one game
 python -m advisor note "Hades" --status done --verdict "Great runs, too much grinding later"
+python -m advisor tag "Hades" solo endless roguelike     add tags (--remove, --clear)
+python -m advisor tags                                   your tags with counts (--untagged, --apply FILE)
 python -m advisor context "What should I play tonight?" --out prompt.md
 python -m advisor export                                 data/library.csv
 ```
@@ -70,6 +95,8 @@ Everything stays on your PC, in `data/` (gitignored):
 |---|---|
 | `library.json` | Your games, as read from Galaxy |
 | `notes.json` | Your statuses and verdicts |
+| `tags.json` | Your tags per game |
+| `settings.json` | Which sources a sync reads |
 | `profile.md` | Your taste profile |
 | `steam_apps.json` | Cached names and genres of Steam games that Galaxy doesn't know |
 
@@ -87,6 +114,9 @@ Everything stays on your PC, in `data/` (gitignored):
 - **0 hours doesn't mean unplayed.** Galaxy can't see time played on consoles, other PCs or in some launchers.
   Add a note with `--hours` or a status, and recommendations will respect it.
 - Critics scores, genres and themes come from GOG's game database, and some games have none.
+- A game you own in one store and played in another shows up once. Demos, trials, playtests and test servers are
+  hidden; tick **Hidden** in the Library tab to see them.
+- Different editions (a remaster next to the original) stay separate games.
 - "In library since" is when Galaxy first saw the game, which for many games is when you connected the platform.
 
 Not affiliated with GOG, Valve, Epic or Anthropic.

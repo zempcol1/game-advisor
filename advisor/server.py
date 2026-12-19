@@ -34,6 +34,14 @@ def _payload() -> dict:
     }
 
 
+def _settings() -> dict:
+    """The saved settings plus what each source looks like right now."""
+    from . import steam
+    cfg = store.load_settings()
+    return {"settings": cfg, "default_db": str(galaxy.DEFAULT_DB),
+            "galaxy": galaxy.status(cfg["galaxy_db"] or None), "steam": steam.status(cfg["steam_dir"] or None)}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "GameAdvisor"
 
@@ -81,7 +89,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(_payload())
         if path == "/api/profile":
             return self._json({"text": store.load_profile(), "exists": store.profile_exists()})
-        rel = path.lstrip("/") or "index.html"
+        if path == "/api/settings":
+            return self._json(_settings())
+        rel =path.lstrip("/") or "index.html"
         f = (WEB_DIR / rel).resolve()
         if WEB_DIR.resolve() not in f.parents or not f.is_file():
             f = WEB_DIR / "index.html"
@@ -108,9 +118,21 @@ class Handler(BaseHTTPRequestHandler):
                 note = store.set_note(g["id"], g["title"], body.get("status"), body.get("verdict"),
                                       float(hours) if hours not in (None, "") else None)
                 return self._json({"note": note})
+            if path == "/api/tags":
+                games = store.load_library()["games"]
+                g = next((x for x in games if x["id"] == body.get("id")), None)
+                if not g:
+                    return self._json({"error": "unknown game"}, 404)
+                tags = body.get("tags")
+                if not isinstance(tags, list) or len(tags) > 40:
+                    raise ValueError("tags must be a list of at most 40 words")
+                return self._json({"tags": store.set_tags(g["id"], g["title"], [str(t) for t in tags])})
             if path == "/api/profile":
                 store.save_profile(str(body.get("text", "")))
                 return self._json({"ok": True})
+            if path == "/api/settings":
+                store.save_settings(body)
+                return self._json(_settings())
             if path == "/api/context":
                 lib = store.load_library()
                 text = context.build(lib["games"], store.load_notes(), store.load_profile(),

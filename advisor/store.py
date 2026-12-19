@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("ADVISOR_DATA") or ROOT / "data")
 LIBRARY = DATA_DIR / "library.json"
 NOTES = DATA_DIR / "notes.json"
+TAGS = DATA_DIR / "tags.json"
+SETTINGS = DATA_DIR / "settings.json"
 PROFILE = DATA_DIR / "profile.md"
 PROFILE_TEMPLATE = ROOT / "profile.example.md"
 
@@ -47,29 +49,36 @@ def now() -> str:
 # --- library ---------------------------------------------------------------
 
 def load_library() -> dict:
-    return _read_json(LIBRARY, {"synced_at": None, "games": []})
-
-
-def save_library(games: list[dict]) -> dict:
-    data = {"synced_at": now(), "games": games}
-    _write(LIBRARY, json.dumps(data, ensure_ascii=False, indent=1))
-    _reattach_notes(games)
+    """The synced library, with your own tags attached to each game as g['tags']."""
+    data = _read_json(LIBRARY, {"synced_at": None, "games": []})
+    tags = load_tags()
+    for g in data["games"]:
+        g["tags"] = list((tags.get(g["id"]) or {}).get("tags") or [])
     return data
 
 
-def _reattach_notes(games: list[dict]) -> None:
-    """If a game's id changed between syncs, move its note over by matching the title."""
-    notes = load_notes()
+def save_library(games: list[dict]) -> dict:
+    games = [{k: v for k, v in g.items() if k != "tags"} for g in games]  # tags live in tags.json
+    data = {"synced_at": now(), "games": games}
+    _write(LIBRARY, json.dumps(data, ensure_ascii=False, indent=1))
+    _reattach(NOTES, games)
+    _reattach(TAGS, games)
+    return data
+
+
+def _reattach(path: Path, games: list[dict]) -> None:
+    """If a game's id changed between syncs, move its note or tags over by matching the title."""
+    entries = _read_json(path, {})
     ids = {g["id"] for g in games}
     by_title = {_norm(g["title"]): g["id"] for g in games}
     moved = False
-    for old_id in [i for i in notes if i not in ids]:
-        new_id = by_title.get(_norm(notes[old_id]["title"]))
-        if new_id and new_id not in notes:
-            notes[new_id] = notes.pop(old_id)
+    for old_id in [i for i in entries if i not in ids]:
+        new_id = by_title.get(_norm(entries[old_id].get("title") or ""))
+        if new_id and new_id not in entries:
+            entries[new_id] = entries.pop(old_id)
             moved = True
     if moved:
-        _write(NOTES, json.dumps(notes, ensure_ascii=False, indent=1))
+        _write(path, json.dumps(entries, ensure_ascii=False, indent=1))
 
 
 # --- notes: your own verdicts, status and corrections, keyed by game id ------
@@ -93,6 +102,76 @@ def set_note(game_id: str, title: str, status: str | None = None, verdict: str |
         notes[game_id] = note
     _write(NOTES, json.dumps(notes, ensure_ascii=False, indent=1))
     return note
+
+
+# --- tags: your own labels per game ("solo", "automation", "short"), keyed by game id ---
+# Kept apart from notes on purpose: a tagged game still counts as untouched.
+
+def clean_tag(tag: str) -> str:
+    """'Job Sim' -> 'job-sim'. One spelling per tag keeps filters and searches reliable."""
+    return "-".join(str(tag).lower().replace(",", " ").replace("#", " ").split())[:40]
+
+
+def clean_tags(tags) -> list[str]:
+    out: list[str] = []
+    for t in tags or []:
+        t = clean_tag(t)
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def load_tags() -> dict:
+    return _read_json(TAGS, {})
+
+
+def update_tags(changes: dict[str, tuple[str, list[str]]]) -> None:
+    """Set the tags of many games in one write: {game_id: (title, tags)}. No tags removes the entry."""
+    entries = load_tags()
+    for game_id, (title, tags) in changes.items():
+        tags = clean_tags(tags)
+        if tags:
+            entries[game_id] = {"title": title, "tags": tags}
+        else:
+            entries.pop(game_id, None)
+    _write(TAGS, json.dumps(entries, ensure_ascii=False, indent=1))
+
+
+def set_tags(game_id: str, title: str, tags) -> list[str]:
+    update_tags({game_id: (title, tags)})
+    return clean_tags(tags)
+
+
+# --- settings: which sources a sync reads ---------------------------------------
+
+DEFAULT_SETTINGS = {
+    "galaxy_db": "",            # path to galaxy-2.0.db; empty = the standard location
+    "skip_platforms": [],       # platforms not to take from Galaxy, e.g. ["Xbox"]
+    "steam_playtime": True,     # read live playtime from the Steam client's files
+    "steam_add_missing": True,  # add played Steam games Galaxy doesn't list (names come from Steam's store)
+    "steam_dir": "",            # Steam folder; empty = find it automatically
+    "hide_test_builds": True,   # hide demos, trials, playtests and test servers
+}
+
+
+def load_settings() -> dict:
+    saved = _read_json(SETTINGS, {})
+    saved = saved if isinstance(saved, dict) else {}
+    return {k: saved[k] if type(saved.get(k)) is type(v) else v for k, v in DEFAULT_SETTINGS.items()}
+
+
+def save_settings(changes: dict) -> dict:
+    settings = load_settings()
+    for key, default in DEFAULT_SETTINGS.items():
+        if key in changes:
+            if type(changes[key]) is not type(default):
+                raise ValueError(f"setting {key!r} has the wrong type")
+            settings[key] = changes[key]
+    settings["skip_platforms"] = sorted({str(p) for p in settings["skip_platforms"]})
+    for key in ("galaxy_db", "steam_dir"):
+        settings[key] = settings[key].strip().strip('"')
+    _write(SETTINGS, json.dumps(settings, ensure_ascii=False, indent=1))
+    return settings
 
 
 # --- profile: free-text taste profile you (or Claude) keep up to date --------
