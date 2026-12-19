@@ -42,6 +42,12 @@ def compute(games: list[dict], notes: dict) -> dict:
     gems = sorted((g for g in untouched if (g["score"] or 0) >= 85), key=lambda g: -(g["score"] or 0))
     backlog_genres = Counter(x for g in untouched for x in g["genres"])
 
+    by_tag_min: Counter = Counter()
+    for g in games:
+        for x in g.get("tags") or []:
+            by_tag_min[x] += g["minutes"]
+    backlog_tags = Counter(x for g in untouched for x in g.get("tags") or [])
+
     def rows(counter, fn=lambda v: v, n=None):
         return [{"label": k, "value": fn(v)} for k, v in counter.most_common(n)]
 
@@ -59,6 +65,9 @@ def compute(games: list[dict], notes: dict) -> dict:
         "genre_hours": rows(by_genre_min, hours, 12),
         "theme_hours": rows(by_theme_min, hours, 12),
         "backlog_genres": rows(backlog_genres, n=12),
+        "tagged": sum(1 for g in games if g.get("tags")),
+        "tag_hours": [r for r in rows(by_tag_min, hours, 14) if r["value"]],
+        "backlog_tags": rows(backlog_tags, n=14),
         "top": [{"id": g["id"], "title": g["title"], "hours": hours(g["minutes"]), "last_played": g["last_played"]} for g in top[:15]],
         "recent": [{"id": g["id"], "title": g["title"], "hours": hours(g["minutes"]), "last_played": g["last_played"]} for g in recent[:12]],
         "gem_list": [{"id": g["id"], "title": g["title"], "score": g["score"], "genres": g["genres"]} for g in gems[:15]],

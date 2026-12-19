@@ -28,6 +28,7 @@ function showTab(name) {
   document.querySelectorAll(".tab").forEach(s => (s.hidden = s.id !== `tab-${name}`));
   try { localStorage.setItem("tab", name); } catch {}
   if (name === "profile") loadProfile();
+  if (name === "settings") loadSettings();
 }
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
@@ -55,8 +56,9 @@ async function runSync() {
     const { report } = await api("/api/sync", {});
     await load();
     if (report?.length) banner(`Synced. ${report.map(esc).join(" · ")}`);
+    return true;
   }
-  catch (e) { banner(esc(e.message)); }
+  catch (e) { banner(esc(e.message)); return false; }
   finally { b.disabled = false; b.textContent = "Sync"; }
 }
 
@@ -86,14 +88,47 @@ function fillFilters() {
   }
 }
 
+// Your own tags: click to narrow the library down. Several tags must all match.
+const LEAD_TAGS = ["solo", "coop", "pvp", "short", "medium", "long", "endless"];
+const activeTags = new Set();
+const TAGS_SHOWN = 26;
+let allTags = false;
+
+function renderTagBar(list) {
+  const all = new Map(), here = new Map();
+  for (const g of DATA.games) if (!g.hidden || $("#fHidden").checked) g.tags.forEach(t => all.set(t, (all.get(t) || 0) + 1));
+  for (const g of list) g.tags.forEach(t => here.set(t, (here.get(t) || 0) + 1));
+  for (const t of [...activeTags]) if (!all.has(t)) activeTags.delete(t);
+  const lead = t => { const i = LEAD_TAGS.indexOf(t); return i < 0 ? LEAD_TAGS.length : i; };
+  const tags = [...all.keys()].sort((a, b) => lead(a) - lead(b) || all.get(b) - all.get(a) || a.localeCompare(b));
+  const bar = $("#tagBar");
+  bar.hidden = !tags.length;
+  const shownTags = allTags ? tags : tags.filter((t, i) => i < TAGS_SHOWN || activeTags.has(t));
+  bar.innerHTML = shownTags.map(t => {
+    const n = here.get(t) || 0, on = activeTags.has(t);
+    return `<button type="button" class="tag" data-tag="${esc(t)}" aria-pressed="${on}" ${n || on ? "" : "disabled"}>${esc(t)} <span>${n}</span></button>`;
+  }).join("")
+    + (tags.length > TAGS_SHOWN ? `<button type="button" class="tag clear" data-more>${allTags ? "Fewer tags" : `All ${tags.length} tags`}</button>` : "")
+    + (activeTags.size ? `<button type="button" class="tag clear" data-clear>Clear tags</button>` : "");
+}
+$("#tagBar").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.more !== undefined) { allTags = !allTags; return renderLibrary(false); }
+  if (b.dataset.clear !== undefined) activeTags.clear();
+  else if (!activeTags.delete(b.dataset.tag)) activeTags.add(b.dataset.tag);
+  renderLibrary();
+});
+
 function filtered() {
   const q = $("#q").value.trim().toLowerCase();
   const plat = $("#fPlatform").value, state = $("#fState").value, tag = $("#fGenre").value;
   const min = +$("#fScore").value, hidden = $("#fHidden").checked, sort = $("#fSort").value;
-  const notes = DATA.notes;
+  const notes = DATA.notes, mine = [...activeTags];
   let list = DATA.games.filter(g =>
     (hidden || !g.hidden) &&
     (!q || g.title.toLowerCase().includes(q)) &&
+    mine.every(t => g.tags.includes(t)) &&
     (!plat || g.platforms.includes(plat)) &&
     (!tag || g.genres.includes(tag) || g.themes.includes(tag)) &&
     (g.score || 0) >= min &&
@@ -121,12 +156,14 @@ function card(g) {
   const line = [g.minutes ? fmtH(g.minutes) : null, g.score ? `★ ${g.score}` : null, g.platforms.join(", ")].filter(Boolean).join(" · ");
   return `<button class="game" data-id="${esc(g.id)}">${cover}<span class="meta">
     <span class="t">${esc(g.title)}</span><span class="s">${esc(line)}</span>
+    ${g.tags.length ? `<span class="s tg" title="${esc(g.tags.join(", "))}">${esc(g.tags.join(" · "))}</span>` : ""}
     ${n?.status ? `<span><span class="pill status">${esc(DATA.statuses[n.status])}</span></span>` : ""}</span></button>`;
 }
 
 function renderLibrary(reset = true) {
   if (reset) shown = PAGE;
   const list = filtered();
+  renderTagBar(list);
   $("#count").textContent = `${list.length.toLocaleString()} games`;
   $("#grid").innerHTML = list.slice(0, shown).map(card).join("");
   $("#moreBtn").hidden = list.length <= shown;
@@ -166,7 +203,8 @@ function openGame(id) {
         <div class="row"><select name="status" aria-label="Status">${opts}</select>
           <label>Real hours <input name="hours" type="number" min="0" step="0.5" style="width:90px" value="${n.hours ?? ""}"></label></div>
         <textarea name="verdict" rows="3" placeholder="What did you like, what put you off? The reasons matter most.">${esc(n.verdict || "")}</textarea>
-        <div class="row"><button class="btn primary">Save note</button>
+        <label class="tagsfield">Your tags <input name="tags" value="${esc(g.tags.join(", "))}" placeholder="solo, automation, short" autocomplete="off"></label>
+        <div class="row"><button class="btn primary">Save</button>
           <button type="button" class="btn" id="askAbout">Ask Claude about this game</button>
           <span class="muted" id="noteStatus" role="status"></span></div>
       </form></div></div>`;
@@ -176,7 +214,12 @@ function openGame(id) {
     try {
       const { note } = await api("/api/note", { id, status: f.get("status"), verdict: f.get("verdict"), hours: f.get("hours") });
       if (note) DATA.notes[id] = note; else delete DATA.notes[id];
-      $("#noteStatus").textContent = note ? "Saved." : "Note removed.";
+      const typed = f.get("tags").split(",").map(t => t.trim()).filter(Boolean);
+      if (typed.join() !== g.tags.join()) {
+        g.tags = (await api("/api/tags", { id, tags: typed })).tags;
+        e.target.elements.tags.value = g.tags.join(", ");
+      }
+      $("#noteStatus").textContent = "Saved.";
       renderLibrary(false);
     } catch (err) { $("#noteStatus").textContent = err.message; }
   });
@@ -226,6 +269,10 @@ function renderStats() {
   bars($("#cPlatGames"), s.platform_games, "games");
 
   bars($("#cBacklog"), s.backlog_genres, "games");
+  $("#figTagHours").hidden = !s.tag_hours.length;
+  $("#figTagBacklog").hidden = !s.backlog_tags.length;
+  bars($("#cTagHours"), s.tag_hours, "h");
+  bars($("#cTagBacklog"), s.backlog_tags, "games");
 
   const rank = (el, rows, fn) => { el.innerHTML = rows.map(r => `<li data-id="${esc(r.id)}"><span class="rt">${esc(r.title)}</span> <span class="rv">${fn(r)}</span></li>`).join("") || "<li class='muted'>Nothing yet</li>"; };
   rank($("#lTop"), s.top, r => `${Math.round(r.hours).toLocaleString()} h`);
@@ -304,8 +351,59 @@ $("#saveProfile").addEventListener("click", async () => {
   } catch (e) { $("#profileStatus").textContent = e.message; }
 });
 
+// ---------------------------------------------------------------- settings
+function renderSettings({ settings, default_db, galaxy, steam }) {
+  const f = $("#settingsForm").elements;
+  f.galaxy_db.value = settings.galaxy_db;
+  f.galaxy_db.placeholder = default_db;
+  f.steam_dir.value = settings.steam_dir;
+  for (const k of ["steam_playtime", "steam_add_missing", "hide_test_builds"]) f[k].checked = settings[k];
+  f.steam_add_missing.disabled = !settings.steam_playtime;
+
+  $("#galaxyStatus").textContent = galaxy.found ? `Found: ${galaxy.path}` : galaxy.error;
+  const skip = new Set(settings.skip_platforms);
+  const rows = [...galaxy.platforms];
+  for (const name of skip) if (!rows.some(r => r.name === name)) rows.push({ name, releases: 0, newest: null, connection: null });
+  $("#platformRows").innerHTML = rows.map(r => `<tr>
+    <td><input type="checkbox" name="platform" value="${esc(r.name)}" aria-label="Read ${esc(r.name)}" ${skip.has(r.name) ? "" : "checked"}></td>
+    <td>${esc(r.name)}</td><td class="num">${r.releases.toLocaleString()}</td>
+    <td>${esc(r.newest || "—")}</td><td>${esc((r.connection || "—").toLowerCase())}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">No platforms found.</td></tr>`;
+
+  $("#steamStatus").textContent = steam.found
+    ? `Found: ${steam.dir}. Playtime last written ${steam.updated}.`
+    : steam.dir ? `Found ${steam.dir}, but no account has played on this PC.` : "Steam was not found on this PC.";
+}
+
+async function loadSettings() {
+  try { renderSettings(await api("/api/settings")); }
+  catch (e) { $("#settingsStatus").textContent = e.message; }
+}
+$("#settingsForm").elements.steam_playtime.addEventListener("change", e => {
+  $("#settingsForm").elements.steam_add_missing.disabled = !e.target.checked;
+});
+$("#settingsForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target.elements, s = $("#settingsStatus");
+  const body = {
+    galaxy_db: f.galaxy_db.value, steam_dir: f.steam_dir.value,
+    steam_playtime: f.steam_playtime.checked, steam_add_missing: f.steam_add_missing.checked,
+    hide_test_builds: f.hide_test_builds.checked,
+    skip_platforms: [...e.target.querySelectorAll("input[name=platform]:not(:checked)")].map(i => i.value),
+  };
+  try {
+    renderSettings(await api("/api/settings", body));
+    s.textContent = "Saved.";
+    if (e.submitter?.value === "sync") {
+      s.textContent = "Saved. Syncing…";
+      s.textContent = await runSync() ? "Saved and synced." : "Saved, but the sync failed (see the message at the top).";
+      loadSettings();
+    }
+  } catch (err) { s.textContent = err.message; }
+});
+
 // ---------------------------------------------------------------- start
-const TABS = ["library", "stats", "ask", "profile"];
+const TABS = ["library", "stats", "ask", "profile", "settings"];
 let start = location.hash.slice(1);
 if (!TABS.includes(start)) { try { start = localStorage.getItem("tab"); } catch {} }
 showTab(TABS.includes(start) ? start : "library");

@@ -79,6 +79,20 @@ main { padding: 16px 20px 48px; max-width: 1400px; margin: 0 auto; }
 .filters input[type=search] { flex: 1 1 220px; min-width: 0; }
 .check { display: inline-flex; gap: 6px; align-items: center; color: var(--text-2); }
 
+/* your tags */
+.tagbar { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.tag { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  padding: 2px 9px; border-radius: 99px; cursor: pointer; }
+.tag span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tag:hover { border-color: var(--accent); color: var(--text); }
+.tag[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.tag[aria-pressed="true"] span { color: inherit; }
+.tag:disabled { opacity: .4; cursor: default; border-color: var(--border); }
+.tag.clear { border-style: dashed; }
+.game .tg { color: var(--muted); font-size: 11.5px; }
+.tagsfield { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+.tagsfield input { width: 100%; }
+
 /* library grid */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
 .game { display: flex; flex-direction: column; text-align: left; border: 1px solid var(--border); background: var(--surface);
@@ -146,6 +160,22 @@ dialog .close { position: absolute; right: 8px; top: 8px; margin: 0; }
 .hint { color: var(--text-2); font-size: 13px; }
 .preview { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; max-height: 420px;
   overflow: auto; white-space: pre-wrap; word-break: break-word; }
+
+/* settings */
+#settingsForm { display: grid; gap: 10px; }
+#settingsForm h2 { margin: 18px 0 0; }
+#settingsForm .hint { margin: 0; }
+#settingsForm .check { align-items: flex-start; }
+#settingsForm .check input { margin-top: 3px; }
+#settingsForm input[type=text] { font: inherit; font-weight: 400; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; width: 100%; }
+.source { margin: 0; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+.sources { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius); }
+.sources th, .sources td { text-align: left; padding: 6px 12px; border-bottom: 1px solid var(--border); }
+.sources th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.sources tr:last-child td { border-bottom: 0; }
+.sources .num { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 640px) {
   .top { padding: 10px 16px; gap: 8px; }

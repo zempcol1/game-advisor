@@ -15,6 +15,7 @@
     <button role="tab" data-tab="stats">Stats</button>
     <button role="tab" data-tab="ask">Ask Claude</button>
     <button role="tab" data-tab="profile">Profile</button>
+    <button role="tab" data-tab="settings">Settings</button>
   </nav>
   <div class="sync">
     <span id="synced" class="muted"></span>
@@ -50,6 +51,7 @@
       </select>
       <label class="check"><input id="fHidden" type="checkbox"> Hidden</label>
     </div>
+    <div id="tagBar" class="tagbar" aria-label="Filter by your tags" hidden></div>
     <p id="count" class="muted"></p>
     <div id="grid" class="grid"></div>
     <div class="more"><button id="moreBtn" class="btn" hidden>Show more</button></div>
@@ -64,6 +66,8 @@
       <figure class="card"><figcaption>Hours by platform</figcaption><div id="cPlatHours" class="bars"></div></figure>
       <figure class="card"><figcaption>Games by platform</figcaption><div id="cPlatGames" class="bars"></div></figure>
       <figure class="card"><figcaption>Untouched games by genre</figcaption><div id="cBacklog" class="bars"></div></figure>
+      <figure class="card" id="figTagHours" hidden><figcaption>Hours by your tags</figcaption><div id="cTagHours" class="bars"></div></figure>
+      <figure class="card" id="figTagBacklog" hidden><figcaption>Untouched games by your tags</figcaption><div id="cTagBacklog" class="bars"></div></figure>
       <figure class="card"><figcaption>Most played</figcaption><ol id="lTop" class="rank"></ol></figure>
       <figure class="card"><figcaption>Played in the last 6 months</figcaption><ol id="lRecent" class="rank"></ol></figure>
       <figure class="card"><figcaption>Untouched, critics score 85+</figcaption><ol id="lGems" class="rank"></ol></figure>
@@ -103,6 +107,41 @@
     <p id="profileTemplate" class="banner" hidden>This is the template. Replace the examples with your own and save.</p>
     <textarea id="profile" rows="22" spellcheck="false"></textarea>
     <div class="actions"><button id="saveProfile" class="btn primary">Save profile</button><span id="profileStatus" class="muted" role="status"></span></div>
+  </section>
+
+  <!-- Settings -->
+  <section id="tab-settings" class="tab narrow" hidden>
+    <h1>Settings</h1>
+    <p class="muted">What a sync reads, and from where. Everything is read from files on this PC; nothing is changed in GOG Galaxy or Steam.</p>
+    <form id="settingsForm">
+      <h2>GOG Galaxy</h2>
+      <p class="hint">The list of games you own on every platform comes from Galaxy's database. Galaxy only knows what its integrations last fetched, so a platform is as fresh as the date below.</p>
+      <p id="galaxyStatus" class="source"></p>
+      <table class="sources">
+        <thead><tr><th>Read</th><th>Platform</th><th>Games</th><th>Newest entry</th><th>Integration</th></tr></thead>
+        <tbody id="platformRows"></tbody>
+      </table>
+      <label class="field">Database file
+        <input name="galaxy_db" type="text" spellcheck="false" autocomplete="off">
+      </label>
+
+      <h2>Steam client</h2>
+      <p id="steamStatus" class="source"></p>
+      <label class="check"><input name="steam_playtime" type="checkbox"> Read playtime and last played from the Steam client's files (Galaxy's Steam numbers are often months old)</label>
+      <label class="check"><input name="steam_add_missing" type="checkbox"> Add Steam games I played that Galaxy doesn't list. Their names and genres come from Steam's store; only the game's id is sent.</label>
+      <label class="field">Steam folder
+        <input name="steam_dir" type="text" spellcheck="false" autocomplete="off" placeholder="Found automatically">
+      </label>
+
+      <h2>Clean-up</h2>
+      <label class="check"><input name="hide_test_builds" type="checkbox"> Hide demos, trials, playtests and test servers</label>
+
+      <div class="actions">
+        <button class="btn primary" value="sync">Save and sync</button>
+        <button class="btn" value="save">Save</button>
+        <span id="settingsStatus" class="muted" role="status"></span>
+      </div>
+    </form>
   </section>
 </main>
 
